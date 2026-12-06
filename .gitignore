@@ -1,2 +1,5 @@
-.godot/
-export/
+node_modules/
+dist/
+/projects/
+.hermes/
+*.tgz

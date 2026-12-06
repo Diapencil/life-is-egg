@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "project": {
+    "name": "Test Game",
+    "slug": "test-game",
+    "concept": "A focused test concept",
+    "genre": "Puzzle",
+    "platform": "PC",
+    "audience": "Players who like compact strategy games",
+    "competitors": ["mini-metro", "dorfromantik"],
+    "monetization": "premium",
+    "timeline": "8 weeks",
+    "engine": "godot",
+    "engine_version": "4.4.1",
+    "mode": "prototype",
+    "studio_mode": "guided-studio",
+    "phase": "Initialization",
+    "status": "active"
+  },
+  "team": {
+    "active_agents": [
+      "creative-director",
+      "producer",
+      "game-designer",
+      "gameplay-programmer",
+      "qa-playtester"
+    ]
+  },
+  "production": {
+    "milestones": [
+      {
+        "id": "m1",
+        "title": "Playable prototype",
+        "target": "Week 4",
+        "exit_criteria": ["Core loop is playable"],
+        "status": "planned"
+      }
+    ]
+  }
+}
