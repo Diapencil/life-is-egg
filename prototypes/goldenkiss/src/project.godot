@@ -1,0 +1,24 @@
+config_version=5
+
+[application]
+config/name="금쪽이 키우기"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="goldenkiss_life_3"
+run/main_scene="res://scenes/room.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(1, 0.92, 0.76, 1)
+boot_splash/show_image=false
+
+[display]
+window/size/viewport_width=512
+window/size/viewport_height=288
+window/size/window_width_override=1024
+window/size/window_height_override=576
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.22, 0.14, 0.16, 1)

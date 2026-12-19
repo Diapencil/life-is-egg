@@ -1,0 +1,6 @@
+web/** -text -diff
+*.png binary
+*.ttf binary
+*.ogg binary
+*.pck binary
+*.wasm binary

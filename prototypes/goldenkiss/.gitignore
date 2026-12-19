@@ -1,0 +1,8 @@
+/src/.godot/
+/build/
+__pycache__/
+*.pyc
+*.aseprite
+*.ase
+*.zip
+.DS_Store

@@ -1,3 +1,5 @@
+**[금쪽이 키우기 Proto 3.3 디버깅 안내](prototypes/goldenkiss/README.md)** · [게임 실행](https://brachi0sourus-ops.github.io/goldenkiss-play/) · [Godot 4.8 프로젝트](prototypes/goldenkiss/src/project.godot)
+
 <p align="center">
   <h1 align="center">Codex Game Studio</h1>
   <p align="center">
