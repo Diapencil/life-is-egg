@@ -46,7 +46,7 @@ func run_life(choices: Array, plans: Array, expected: int, fast:=true) -> void:
 				check(g.phase=="routine","adult plan")
 				g.choose_plan(plans[st-5])
 		if g.phase=="wish":
-			check(n-due>=10 and n-due<=25,"spacing")
+			check(n-due>=10 and not g.seen.has(g.wish_id),"spacing")
 			due = n
 			var c: Dictionary = g.current_wish()
 			var choice := 1 if int(c.cost)>0 else 0
@@ -68,20 +68,21 @@ func _initialize():
 	check_features()
 	check_economy()
 	check_dialogue()
+	check_growth()
 	var g = grow_game(true)
 	g.eggs = 80
 	g.next_wish = 20
 	g.act(1,0,0)
 	check(g.rebel==0 and g.gauge==0 and g.xp==1 and g.eggs==82,"refusal")
 	g.act(1,1,1)
-	check(g.rebel==3 and g.gauge==5,"repeat")
+	check(g.rebel==6 and g.gauge==10,"repeat")
 	g.act(-1,1,1)
 	check(g.rebel==0 and g.gauge==0,"switch")
 	check(g.buy(0) and not g.buy(0) and g.buy(3),"limits")
 	g.use_item(3)
 	check(g.gauge==-8 and g.bag[3]==0,"use")
 	g.act(1,1,1)
-	check(g.gauge==-2 and g.age==1 and g.effects.has("study"),"age and buff")
+	check(g.gauge==3 and g.age==1 and g.effects.has("study"),"age and buff")
 	for i in 16:
 		g.act(1 if i%2 else -1,1,1)
 	var frozen:float = g.snapshot
@@ -98,9 +99,9 @@ func _initialize():
 	clone.reconsider(true,0)
 	check(clone.history[1]==1 and clone.persuasion==0 and clone.eggs==money and clone.eggs==g.eggs+20,"reload / no double payment")
 	var a := [0,0,0,0,0,0,0,0]
-	var b := [1,1,1,1,1,1,1,1]
-	var c := [0,1,0,1,0,2,2,2]
-	var d := [1,0,1,0,1,3,3,3]
+	var b := [1,1,1,1,1,3,1,3]
+	var c := [0,1,0,1,1,2,2,1]
+	var d := [1,0,1,0,0,1,3,2]
 	run_life(a,["bond","bond","bond","bond"],7)
 	run_life(b,["night"],0)
 	run_life(d,["solo","solo","debt","unsafe"],1,false)
@@ -119,14 +120,14 @@ func _initialize():
 	for key in visits:
 		var bounds: Array = atlas[key]
 		var id := int(bounds[0])
-		check(sheet.get_region(Rect2i(id*64,0,64,64)).get_used_rect()==Rect2i(bounds[1],bounds[2],bounds[3],bounds[4]),"source bounds")
+		check(sheet.get_region(Rect2i(0,id*64,64,64)).get_used_rect()==Rect2i(bounds[1],bounds[2],bounds[3],bounds[4]),"source bounds")
 		art_ids[id] = true
-	check(art_ids.size()==17 and atlas.size()==23,"all final layers used")
+	check(art_ids.size()==23 and atlas.size()==23,"all final layers used")
 	check(atlas["30 Construction"][0]==14,"helmet and shovel")
 	if failed:
 		quit(1)
 		return
-	print("PASS 120 events x 2, special outcomes, ",checks," checks, 23 scenes, 17 final layers, endings ",outcomes.keys())
+	print("PASS 120 events x 2, special outcomes, ",checks," checks, 23 scenes, 23 animated layers, endings ",outcomes.keys())
 	quit()
 
 func check_features():
@@ -155,7 +156,7 @@ func check_features():
 		for n in 14:
 			g.act(sign_,1,1)
 		check(g.phase=="end" and g.ending==(9 if sign_==1 else 8),"streak limit")
-		check(g.strength(5)==5 and g.strength(6)==7 and g.strength(11)==10 and g.strength(16)==15,"steps")
+		check(g.strength(5)==10 and g.strength(6)==14 and g.strength(11)==20 and g.strength(16)==30,"steps")
 		g=grow_game(true)
 		g.gauge=sign_*98
 		g.bag[3 if sign_<0 else 4]=1
@@ -165,7 +166,7 @@ func check_features():
 	g.tick(400)
 	check(g.gauge==-99 and g.phase=="grow","passive floor")
 	g.act(1,1,1)
-	check(g.phase=="grow" and g.gauge==-94,"return from floor")
+	check(g.phase=="grow" and g.gauge==-89,"return from floor")
 	g.rebel=99
 	g.gauge=0
 	g.act(1,1,1)
@@ -199,6 +200,9 @@ func check_features():
 				if st>=4:
 					test.personality="모범생" if k%2 else "일진"
 				var id := Life.Wishes.pick(test)
+				if id < 0:
+					continue
+				check(not test.seen.has(id),"no repeats")
 				var c:Dictionary = Life.Wishes.cards[id]
 				check(Life.Wishes.eligible(test,c),"relevance")
 				candidates[id]=true
@@ -214,8 +218,13 @@ func check_features():
 			check(earlier>=0,"valid chain")
 			var mem := Life.new()
 			mem.journal=[{"id":earlier,"choice":int(row.rule.get_slice(":",2)),"age":0}]
-			mem.age=2
+			mem.history.resize(row.stage+1)
+			mem.history.fill(0)
+			mem.age=maxi(2,Life.AGES[row.stage]+1)
 			check(Life.Wishes.eligible(mem,row),"followup")
+			mem.history.append(0)
+			mem.age=Life.AGES[row.stage+1]
+			check(not Life.Wishes.eligible(mem,row),"expired followup")
 			visible[i]=true
 		for opt in 2:
 			var label: String = row.replies[opt]
@@ -307,3 +316,54 @@ func check_dialogue():
 				if row.cost and opt==0:
 					label+="  ·  달걀 %d"%row.cost
 				check(font.get_string_size(label,0,-1,12).x<=270,"age width "+label)
+
+func check_growth():
+	var g := Life.new()
+	g.birth(30,0)
+	g.advance()
+	for cmd in [1,1,1,-1]:
+		g.act(cmd,1,1)
+	check(g.rebel==2 and g.gauge==20,"switch reduces rebellion by 10")
+	for age in [21,25,30]:
+		for prev in (2 if age==21 else 4):
+			g=Life.new()
+			g.history.resize(Life.AGES.find(age))
+			g.history.fill(0)
+			g.history[-1]=prev
+			g.age=age
+			g.phase="choice"
+			var options := g.routes()
+			check(options.size()==(4 if age==25 else 2),"route count")
+			check(options.any(func(idx): return g.price(idx)==0),"no dead end")
+			g.eggs=200
+			for idx in 4:
+				if not options.has(idx):
+					g.recommend(idx,1,0)
+					check(g.phase=="choice","no hidden choice")
+			g.recommend(options[0],0,1)
+			check(g.phase=="object" and g.actual in options and g.actual!=g.proposed,"valid objection")
+	g=Life.new()
+	g.age=21
+	g.history=[0,0,0,0,0,0,0]
+	g.phase="wish"
+	g.wish_id=Life.Wishes.cards.find_custom(func(c): return c.rule=="f:과외:0")
+	g.journal=[{"age":15,"id":Life.Wishes.cards.find_custom(func(c): return c.ask.contains("과외시켜")),"choice":0}]
+	var old_id := g.wish_id
+	g.restore(g.data())
+	check(g.wish_id!=old_id,"stale tutoring prompt on load")
+	g.phase="grow"
+	for card in Life.Wishes.cards:
+		g.seen[card.id]=1
+	g.open_wish()
+	check(g.phase=="grow" and g.next_wish>0,"empty pool resumes growth")
+	var room = load("res://scripts/room.gd").new()
+	room.remember([0],"ready")
+	room.remember([0],"lost")
+	check(room.unlocked.is_empty(),"race failure unlocks nothing")
+	room.remember([0,1],"result")
+	room.remember([0,0],"end")
+	check(room.unlocked.size()==3 and room.unlocked.has(11) and room.unlocked.has(10),"merge album histories")
+	room.chime.free()
+	room.score.pulse.free()
+	room.score.free()
+	room.free()

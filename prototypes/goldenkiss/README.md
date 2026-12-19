@@ -1,6 +1,6 @@
-# 금쪽이 키우기 · Proto 3.3
+# 금쪽이 키우기 · 성장 도감과 Aseprite 애니메이션
 
-[웹에서 플레이](https://brachi0sourus-ops.github.io/goldenkiss-play/) · [Godot 프로젝트](src/project.godot) · [게임 규칙](src/scripts/life.gd) · [테스트](tests/)
+[기존 3.3 배포본](https://brachi0sourus-ops.github.io/goldenkiss-play/) · [Godot 프로젝트](src/project.godot) · [게임 규칙](src/scripts/life.gd) · [테스트](tests/)
 
 ## Godot에서 디버깅하기
 
@@ -14,10 +14,32 @@
 | 선택과 다른 진로로 감 | [life.gd](src/scripts/life.gd) `recommend`, `resolve` | `snapshot`, `proposed`, `actual`, `history` |
 | 대화가 안 뜨거나 다른 답이 적용됨 | [wishes.gd](src/scripts/wishes.gd) `eligible`, `pick`, `for_age`와 `life.gd`의 `respond` | `wish_id`, `flipped`, `journal` |
 | 클릭 위치·표시·이어하기 오류 | [room.gd](src/scripts/room.gd)와 [pixels.gd](src/scripts/pixels.gd) | `target`, `menu`, `save`, `restore` |
-| 눈이나 손 위치가 어긋남 | [idle.gd](src/scripts/idle.gd)와 [성장 시트 좌표](src/assets/export/growth.json) | 레이어 17개와 장면 23개의 연결, `RIG` |
+| 눈이나 손 위치가 어긋남 | [idle.gd](src/scripts/idle.gd)와 [성장 시트 좌표](src/assets/export/growth.json) | 태그 이름, 시트 행, 프레임별 누적 시간 |
 | 음악이 끊기거나 바뀌지 않음 | [music.gd](src/scripts/music.gd) `update` | 나이, 메뉴, 창 활성화, 음소거 상태 |
 
-게임 원본의 동작을 그대로 비교할 수 있도록 3.3의 코드와 런타임 에셋을 함께 넣었다. 그림은 변환된 PNG와 JSON으로 읽고 대기 동작은 Godot에서 만든다. 편집용 Aseprite는 없어도 된다. 기존 [0~8살 프로토타입](../geumjjogi/)과 [기존 페이지](../../docs/play/)는 별도로 유지한다.
+## 성장 장면 내보내기
+
+게임과 도감은 64×64 픽셀 프레임을 태그별로 한 행씩 읽는다. `growth.png`와 `growth.json`이 있으면 Aseprite 없이 실행할 수 있다. 기존 Godot 호흡·눈 깜빡임·클릭 점프를 제거했다. 30살 유학은 여행 가방, 장사는 상인 그림을 사용한다.
+
+편집용 원본을 수정했다면 Aseprite CLI와 Pillow가 설치된 환경에서 다음 명령을 실행한다. 입력 파일은 저장소 외부에 보관한다.
+
+```sh
+cd prototypes/goldenkiss
+python3 tools/export_growth.py "/path/to/final_merged.aseprite" --aseprite "/path/to/aseprite"
+python3 tools/rebuild.py
+```
+
+이번 통합본은 `fixedLabel.aseprite` 17장면과 `add.aseprite` 6장면을 합친 파일이다. 23개 태그의 203프레임을 원본 두 파일과 대조해 픽셀과 지속 시간이 일치하는지 확인했다. JSON 값은 시트 행, 첫 프레임의 왼쪽·위쪽 좌표와 폭·높이, 프레임별 누적 종료 시각(ms) 순이다. 그림 순서나 길이를 편집하면 [재생 검사](tests/idle_test.gd)의 예상값도 확인한다.
+
+## 이 브랜치의 규칙
+
+- 21살은 수능 준비 후 대학원·입대, 배달 알바 후 취업 준비·기술 교육 중에서 고른다.
+- 25살에는 석박사 준비·휴대폰 판매·회사 취업·창업 준비가 모두 나온다.
+- 30살은 석박사 준비·회사 취업 후 유학·취직, 휴대폰 판매·창업 준비 후 장사·건설 현장 노동 중에서 고른다.
+- 이전에 아이가 실제로 택한 진로를 기준으로 한다. 두 선택지 중 둘째는 항상 무료다. 반항으로 바뀌는 진로도 같은 두 가지 안에서 결정한다.
+- 공부·놀기의 기본 인생도 변화는 ±10이다. 연속 6·11·16회부터 각각 14·20·30으로 커진다. 반복하면 반항도 +6, 전환하면 -10이다. 아이템, 대화, 자연 하락은 기존 수치를 유지한다.
+- 일반 이벤트는 한 인생에 한 번만 나온다. 후속 대화는 선행 사건과 같은 성장 단계에서만 나온다. 후보가 없으면 10회 뒤 다시 검사한다. 디버그 출력에서 `wish_id`, 나이, 단계, 진로를 확인할 수 있다.
+- 성장 앨범은 출생과 실제 진로만 누적 해금한다. 미해금 카드는 나이와 물음표로 표시한다. 이전 저장본은 남아 있는 현재 인생 및 엔딩 기록으로 복구한다.
 
 ## 웹에서 같은 버그 비교하기
 

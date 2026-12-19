@@ -2,9 +2,9 @@ extends SceneTree
 
 const Life = preload("res://scripts/life.gd")
 const Idle = preload("res://scripts/idle.gd")
-const EXPECTED := [[0],[1,2],[3,4],[5,6],[7,9],[10,8],[11,12,13,14],[13,16,16,15],[15,16,13,14]]
+const EXPECTED := [[0],[1,2],[3,4],[5,6],[7,9],[10,8],[11,12,17,18],[19,20,21,22],[13,16,15,14]]
+const PERIODS := [1090,1680,1170,1170,1170,1170,1760,1040,320,1430,540,940,1450,1170,1170,1270,2490,1740,1100,2250,1450,1400,1210]
 var failures := 0
-var count := 0
 
 func check(ok: bool, label: String) -> void:
 	if not ok:
@@ -14,43 +14,24 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	var sheet: Image = load("res://assets/export/growth.png").get_image()
 	var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/export/growth.json"))
-	var animator := Idle.new(sheet)
-	var original := sheet.get_data()
-	check(sheet.get_size()==Vector2i(64*17,64),"17 cels")
+	check(sheet.get_size()==Vector2i(1024,1472),"sheet size")
+	var count := 0
 	for stage in Life.GROUPS.size():
 		for branch in Life.GROUPS[stage].size():
 			var key: String = Life.GROUPS[stage][branch]
-			var id := int(atlas[key][0])
-			check(id==EXPECTED[stage][branch],key+" route")
-			var ref := sheet.get_region(Rect2i(id*64,0,64,64))
-			var base := ref.get_used_rect().end.y
-			check(animator.render(id,Vector4i.ZERO).get_data()==ref.get_data(),key+" rest")
-			var poses := {}
-			var closed := false
-			var separate := false
-			var changed := false
-			var route: int = stage*10+branch
-			for step in 540:
-				var state := Idle.pose(id,step/30.0,route)
-				if poses.has(state):
-					continue
-				poses[state] = true
-				closed = closed or state.y==2
-				separate = separate or (state.z%4==2 and state.y==0)
-				var frame := animator.render(id,state)
-				check(frame.get_used_rect().end.y==base,key+" baseline")
-				check(frame.get_used_rect().position.y>0,key+" top edge")
-				if state.w!=0:
-					var rest := state
-					rest.w=0
-					changed = changed or frame.get_data()!=animator.render(id,rest).get_data()
-				count += 1
-			check(closed and changed and poses.size()>=6,key+" blink and gesture")
-			if id in [6,7,9]:
-				check(separate,key+" partner timing")
-			var first := animator.texture(id,0,route)
-			check(first==animator.texture(id,2.83,route),key+" texture reuse")
-	check(sheet.get_data()==original,"master cel untouched")
-	check(animator.textures.size()==23,"one texture per route")
-	print("PASS idle " if failures==0 else "FAIL idle ",count," poses, 23 routes, ",failures," failures")
+			var cell: Array = atlas[key]
+			var row: int = EXPECTED[stage][branch]
+			check(cell[0]==row,key+" row")
+			var start := 0
+			for col in cell[5].size():
+				var stop := int(cell[5][col])
+				var rect := Rect2i(col*64,row*64,64,64)
+				check(stop>start and sheet.get_region(rect).get_used_rect().has_area(),key+" pixels")
+				check(Idle.frame_rect(cell,start)==rect and Idle.frame_rect(cell,stop-1)==rect,key+" timing")
+				start=stop
+				count+=1
+			check(start==PERIODS[row] and Idle.frame_rect(cell,start)==Idle.frame_rect(cell,0),key+" loop")
+	check(count==203,"frame count")
+	if failures==0:
+		print("PASS 23 Aseprite loops, 203 frames")
 	quit(int(failures>0))

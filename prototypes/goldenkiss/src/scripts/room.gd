@@ -4,6 +4,7 @@ const FILE := "user://life_v3.dat"
 var game := Life.new()
 var menu := "title"
 var archive := {}
+var unlocked := {}
 var sound := true
 var active := true
 var clicks := 0
@@ -44,13 +45,24 @@ func _ready() -> void:
 				archive = saved.archive
 				sound = saved.sound
 				game.restore(saved.state)
+				unlocked = saved.get("unlocked",{})
+				for old in archive.values():
+					remember(old.history,old.phase)
+				remember(game.history,game.phase)
 				recovered = true
 
+
+# The default history already contains the baby before the race is won.
+func remember(history: Array, phase: String) -> void:
+	if phase in ["ready","lost"]:
+		return
+	for i in history.size():
+		unlocked[i*10+history[i]] = true
 
 func save() -> void:
 	var file := FileAccess.open(FILE,FileAccess.WRITE)
 	if file:
-		file.store_var({"version":3,"sound":sound,"archive":archive,"state":game.data()})
+		file.store_var({"version":3,"sound":sound,"archive":archive,"unlocked":unlocked,"state":game.data()})
 		file.close()
 	autosave = 0
 
@@ -137,6 +149,7 @@ func sound_fx(freq:int) -> void:
 		chime.stop()
 
 func change() -> void:
+	remember(game.history,game.phase)
 	if menu=="" and game.phase in ["choice","object","result","routine","end","lost","birth","epilogue"]:
 		blocked_at = last_down
 		lock_until = clock + 0.45
@@ -194,7 +207,9 @@ func activate(key:String) -> void:
 		"tab":
 			detail = -1
 			album_tab = idx
-		"read": detail = idx
+		"read":
+			if (album_tab==0 and unlocked.has(idx)) or (album_tab in [1,2] and archive.has(idx)):
+				detail = idx
 		"log": log_index = idx
 		"guide": help_index = idx
 		"wish":
@@ -331,7 +346,7 @@ func room() -> void:
 		var shade := Color("722733") if game.gauge < 0 else Color("432968")
 		shade.a = 0.12 if danger==1 else 0.25+0.035*sin(clock*5)
 		rect(0,0,512,288,shade)
-	child(stage,branch,256,178,2,true)
+	child(stage,branch,256,178)
 	if danger==0 and game.rebel<70:
 		sparkle(239-cell[3],142,0)
 		sparkle(271+cell[3],126,2)
@@ -408,7 +423,8 @@ func event_page() -> void:
 	backdrop()
 	var choosing := game.phase in ["choice","object"]
 	var stage := game.stage()+int(choosing)
-	var idx: int = game.actual if game.phase != "choice" else Life.ORDER[stage][0]
+	var options_for_age := game.routes() if game.phase == "choice" else []
+	var idx: int = game.actual if game.phase != "choice" else options_for_age[0]
 	if game.phase == "choice" and hovered.begins_with("pick:"):
 		idx = hovered.get_slice(":",1).to_int()
 	panel(Rect2(17,12,478,260),PAPER,Color("c78059"),5)
@@ -427,10 +443,10 @@ func event_page() -> void:
 	match game.phase:
 		"choice":
 			lines(game.context(),330,83,285)
-			var n: int = Life.ORDER[stage].size()
+			var n: int = options_for_age.size()
 			text("어떤 길을 권할까요?",330,120 if n==2 else 110,BROWN)
 			for j in n:
-				var option: int = Life.ORDER[stage][j]
+				var option: int = options_for_age[j]
 				var price := game.price(option)
 				var cost := "무료" if price == 0 else "%d개" % price
 				var unsafe := absf(game.gauge+game.route_delta(option))>=100
@@ -503,13 +519,13 @@ func help_page() -> void:
 	var guide := [
 		[["출생","10초 안에 30번 이상 누르면 클릭당 달걀 1개예요."],
 		["달걀","일반 10회에 6개, 빠른 성장 10회에 24개예요."],
-		["성장","공부는 +5, 놀기는 -5. 인생은 초당 1씩 내려가요."],
-		["연속","같은 지시를 6, 11, 16번 하면 변화량이 7, 10, 15!"],
+		["성장","공부 +10, 놀기 -10. 인생은 초당 1씩 내려가요."],
+		["연속","같은 지시 6, 11, 16회부터 변화량은 14, 20, 30!"],
 		["위험","인생 -100은 가출, +100은 절연으로 끝나요."],
 		["상점","달걀로 산 물품과 효과는 다음 분기까지만 유지돼요."]],
-		[["부탁","10~25번마다 금쪽이가 두 가지 대답을 기다려요."],
+		[["부탁","10~25회마다 새로운 부탁이 있으면 대화가 열려요."],
 		["선택","부탁을 들으면 반항이 줄지만 인생이 치우칠 수 있어요."],
-		["반항","같은 지시 +3, 바꾸면 -5. 100이 되면 마지막 대화!"],
+		["반항","같은 지시 +6, 바꾸면 -10. 100이 되면 마지막 대화!"],
 		["진로","부모가 권해도 아이가 선택해요. 설득은 한 번뿐이에요."],
 		["기록","액자에서 금쪽이와 나눈 대화와 엔딩을 볼 수 있어요."],
 		["비밀","공부와 놀이 양쪽의 부탁을 두 번씩 들어 줘 보세요."]]]
@@ -556,12 +572,18 @@ func book() -> void:
 					x = 32
 				var w: int = [50,50,50,50,51,61,66,49][n%8] if n >= 8 and n < 16 else (56 if n>=16 else 53)
 				var y := 57+int(n/8.0)*66
-				var owned: bool = i<game.history.size() and game.history[i]==j
-				btn("read:%d"%(i*10+j),x,y,w,62,"",GOLD if owned else Color("ffe1af"))
-				child(i,j,x+w/2,y+60,1)
+				var id: int = i*10+j
+				var owned: bool = game.phase not in ["ready","lost"] and i<game.history.size() and game.history[i]==j
+				var found := unlocked.has(id)
+				btn("read:%d"%id,x,y,w,62,"",GOLD if owned else Color("ffe1af"),12,-1,found)
+				if found:
+					child(i,j,x+w/2,y+60,1)
+				else:
+					label_at("?",x+w/2,y+21,24,BROWN)
+					text("%d살"%Life.AGES[i],x+w/2,y+46,BROWN)
 				x += w+3
 				n += 1
-		text("이번 인생의 선택은 금색으로 표시돼요.",256,261,BROWN)
+		text("해금 %d / %d   ·   이번 인생의 선택은 금색이에요." % [unlocked.size(),n],256,261,BROWN)
 	elif album_tab == 3:
 		journal_page()
 	else:

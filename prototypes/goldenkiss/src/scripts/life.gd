@@ -157,7 +157,7 @@ func earn(base: int) -> int:
 	return whole
 
 func strength(combo: int) -> int:
-	return 5 if combo <= 5 else 7 if combo <= 10 else 10 if combo <= 15 else 15
+	return 10 if combo <= 5 else 14 if combo <= 10 else 20 if combo <= 15 else 30
 
 func step_size(cmd: int) -> int:
 	return strength(streak+1 if cmd==last else 1) + int(effects.get("study" if cmd==1 else "play",0))
@@ -189,6 +189,12 @@ func current_wish() -> Dictionary:
 func open_wish() -> void:
 	crisis = rebel == 100
 	wish_id = -1 if crisis else Wishes.pick(self)
+	if not crisis and wish_id < 0:
+		# Recheck after some growth when no unseen, affordable card fits.
+		next_wish = 10
+		return
+	if OS.is_debug_build():
+		print("wish_id=%d age=%d stage=%d branch=%d" % [wish_id,age,stage(),history.back()])
 	flipped = bool(randi()%2)
 	phase = "wish"
 
@@ -250,6 +256,10 @@ func data() -> Dictionary:
 func restore(saved: Dictionary) -> void:
 	for key in SAVE_KEYS:
 		set(key, saved[key])
+	# A v3 save may have paused on a recycled or out-of-stage follow-up.
+	if phase == "wish" and not crisis and (seen.has(wish_id) or not Wishes.eligible(self,Wishes.cards[wish_id])):
+		phase = "grow"
+		open_wish()
 
 func stage() -> int:
 	return history.size() - 1
@@ -280,7 +290,7 @@ func act(cmd: int, roll: float, kind: float) -> void:
 	if phase != "grow":
 		return
 	if last:
-		rebel = clampi(rebel + (3 if last == cmd else -5),0,100)
+		rebel = clampi(rebel + (6 if last == cmd else -10),0,100)
 	var step := step_size(cmd)
 	streak = streak+1 if last==cmd else 1
 	last = cmd
@@ -380,8 +390,17 @@ func route_delta(idx:int) -> int:
 		return 8 if idx==0 else -8
 	return 6 if idx in [0,2] else -6
 
+# Use the child's actual path, including a choice made against the parent's advice.
+func routes() -> Array:
+	if age == 21:
+		return [0,1] if history[5] == 0 else [2,3]
+	if age == 30:
+		return [0,1] if history[7] in [0,2] else [2,3]
+	return ORDER[stage()+1]
+
 func price(idx: int) -> int:
-	if idx == 1:
+	# Each pair must have a free route even with an empty wallet.
+	if idx == 1 or (age in [21,30] and idx == 3):
 		return 0
 	var cost: int = COST[stage()+1]
 	# Prior training and contacts open cheaper routes.
@@ -396,14 +415,14 @@ func price(idx: int) -> int:
 	return maxi(0, cost - discount)
 
 func recommend(idx: int, roll: float, alternative: int) -> void:
-	if phase != "choice" or idx not in ORDER[stage()+1] or price(idx) > eggs:
+	if phase != "choice" or idx not in routes() or price(idx) > eggs:
 		return
 	proposed = idx
 	actual = idx
 	var bias := snapshot * (0.001 if idx == 0 else -0.001)
 	var odds: float = CHANCE[stage()] + 0.003 * frozen_rebel - bias
 	if roll < odds:
-		var other: Array = ORDER[stage()+1].duplicate()
+		var other := routes().duplicate()
 		other.erase(idx)
 		other = other.filter(func(i): return price(i) <= eggs)
 		if not other.is_empty():
@@ -456,8 +475,6 @@ func resolve() -> void:
 		answer = "대치동 시절 풀던 문제집을 꺼냈다. 답지에만 손때가 탔다."
 	if age == 19 and actual == 1 and history[3] == 1:
 		answer = "준호 형이 소개한 가게에서 배달을 시작했다. 첫 손님은 나였다."
-	if age == 21 and actual == 0 and history[5] == 1:
-		answer = "배달비를 모아 늦게 공부를 시작했다. 목표는 대학원!"
 	if age == 25 and actual == 0 and history[6] != 0:
 		answer = "일과 학업을 병행한다. 석박사 과정 전에 학위부터 마치기로 했다."
 	if age == 25 and actual == 2 and history[6] == 1:

@@ -1,5 +1,18 @@
 # Active Session — 금쪽이 키우기
 
+## 금쪽이 성장 도감 브랜치
+
+- `prototypes/goldenkiss`에서 23개 애니메이션, 성장 도감 누적 해금, 후속 대화의 나이 제한, 21·30살 진로 두 개 표시, 공부·놀기 영향 2배를 적용했다. 25살은 네 진로를 유지한다.
+- Godot 4.8 회귀 검사와 웹 ZIP 검사를 통과했다. 웹에서 레이스 전후 해금 수가 0에서 1로 변한 뒤 새로고침해도 유지됐다. 기존 공개 배포본은 유지한다.
+
+## Documentation Impact
+
+- Decision: updated
+- Documents: production/session-state/active.md, prototypes/goldenkiss/README.md
+- Reason: 성장 진로 및 저장 규칙, Aseprite 시트 내보내기와 검증 절차를 기록했다.
+
+## 이전 M1 기록
+
 날짜: 2026-12-01 · 상태: M1 0~8살 Godot 웹 프로토타입
 
 ## 이번 작업
@@ -9,14 +22,6 @@
 - 임시 픽셀 장면은 `room.gd`에서 그린다. 한글 UI에 Nanum Gothic Regular를 동봉했다. 5·8살 유료 경로의 인생 게이지 ±3은 플레이 검증용 초안이다.
 - `godot --headless --path prototypes/geumjjogi --script res://tests/smoke.gd` 통과. 보상, 반항 증감, 사건 시계와 진입값, 비용 중복 방지, 아이템 정리, 8살 기록을 검사한다.
 - Godot Web 릴리스 내보내기 성공. Chrome에서 레이스 성공, 공부·놀기, 상점 구매·사용, 5살 분기, 새로고침 후 5살부터 이어하기, 상점 교체, 8살 분기와 성장 기록까지 확인했다. Studio 검증 결과는 PASS 1,207 / FAIL 0이다.
-
-## Documentation Impact
-
-Decision: update
-
-Documents: `GAME.md`, `production/timeline.md`, `production/session-state/active.md`, `prototypes/geumjjogi/README.md`.
-
-Reason: 플레이 가능한 범위, 초기 구현 선택, 웹 실행 및 검증 방법을 기록했다. `node dist/cli.js docs-impact --base HEAD`는 작업 폴더에 Git 저장소와 HEAD가 없어 비교할 수 없었다.
 
 ## 다음 확인
 

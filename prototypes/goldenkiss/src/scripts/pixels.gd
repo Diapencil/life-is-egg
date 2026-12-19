@@ -9,7 +9,6 @@ const INK := Color("513039")
 const PAPER := Color("fff6dc")
 const GOLD := Color("ffcb51")
 const Idle = preload("res://scripts/idle.gd")
-var idle := Idle.new(SHEET.get_image())
 const SKY := Color("91d4ff")
 const MELON := Color("ffa384")
 const MINT := Color("9bdfb0")
@@ -126,14 +125,12 @@ func star(x:int,y:int,k:int) -> void:
 		var w := maxi(0,k-2*absi(i))
 		rect(x-w,y+i,2*w+1,1,WHITE)
 
-func child(stage:int, branch:int, x:int, base:int, zoom := 2, hop := false) -> void:
+func child(stage:int, branch:int, x:int, base:int, zoom := 2) -> void:
 	var cell: Array = atlas[Life.GROUPS[stage][branch]]
-	var id := int(cell[0])
-	var lift := roundi(5*sin(PI*minf(elapsed*4,1))) if hop else 0
-	var pos := Vector2(x - roundi((cell[1]+cell[3]*0.5)*zoom),base-(cell[2]+cell[4])*zoom-lift)
+	var pos := Vector2(x - roundi((cell[1]+cell[3]*0.5)*zoom),base-(cell[2]+cell[4])*zoom)
 	disk(x,base,roundi(cell[3]*zoom*0.48)+4,zoom+1,Color("a053404d"))
 	var box := Rect2(pos,Vector2.ONE*64*zoom)
-	draw_texture_rect(idle.texture(id,clock,stage*10+branch),box,false)
+	draw_texture_rect_region(SHEET,box,Idle.frame_rect(cell,int(clock*1000)))
 
 func brand() -> void:
 	label_at("금쪽이",53,21,24,GOLD,2)
